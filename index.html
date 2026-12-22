@@ -30,6 +30,7 @@
   .import-note { margin: 16px 0 24px; padding: 18px; border: 1px solid #393b34; background: #22231f; }
   .import-note h2 { font-size: 17px; font-weight: 500; margin: 0 0 8px; }
   .import-note p + p { margin-top: 8px; }
+  .import-note a { color: #cce0db; }
   .import-note code { color: #e8e3d7; }
   [hidden] { display: none !important; }
   #drop { outline: none; }
@@ -56,20 +57,21 @@
     <label class="field">海报显示<select id="fit"><option value="cover">铺满格子 · 边缘可能裁切</option><option value="contain">完整海报 · 背景延展</option></select></label>
     <label class="pick">从相册或文件添加图片<input id="files" type="file" accept="image/*" multiple></label>
     <label class="pick folder-pick">选择图片文件夹<input id="folder" type="file" accept="image/*" webkitdirectory multiple></label>
-    <label class="pick">导入封面 ZIP<input id="zip" type="file" accept=".zip,application/zip,application/x-zip-compressed"></label>
+    <label class="pick">导入豆瓣资源包 / 封面 ZIP<input id="zip" type="file" accept=".zip,application/zip,application/x-zip-compressed"></label>
+    <label class="field"><span>豆瓣 ZIP 筛选</span><span><input id="filterYear" type="checkbox" checked> 只取上方年份的“看过”电影</span></label>
     <button id="clear" class="secondary" disabled>清空图片</button>
     <button id="save" disabled>下载海报墙 PNG</button>
     <button id="share" class="secondary" hidden disabled>保存或分享至手机</button>
   </section>
   <section class="import-note" aria-label="豆瓣封面导入说明">
     <h2>从豆瓣记录制作</h2>
-    <p>手机端可从相册一次选多张海报或票根，也能从“文件”选择已有的封面 ZIP。已在电脑上取得封面的朋友，可选择文件夹导入。</p>
-    <p>本站暂不能通过输入豆瓣 ID 自动读取“看过”：公开网页需要获授权的数据接口和服务端。请不要在这里填写豆瓣密码或 Cookie。</p>
+    <p>① 在豆瓣网页安装并运行 <a href="https://github.com/byJming/douban-movie-exporter" target="_blank" rel="noopener noreferrer">第三方豆瓣导出工具</a>；选“电影 · 看过”、勾选封面，下载完整资源包 ZIP。② 回到本站导入 ZIP，自动按年份取出封面并排成一张墙。</p>
+    <p>导出工具需要用户脚本管理器，并在豆瓣页面运行；本站不会运行它，也不接收豆瓣密码或 Cookie。手机端可直接从相册选择海报或截图；该导出工具主要说明的是电脑版操作，手机浏览器的兼容性尚未验证。</p>
   </section>
   <div id="status" role="status" aria-live="polite">从相册、文件或 ZIP 选择图片。</div>
   <div class="preview-head"><span id="pageLabel">预览</span></div>
   <canvas id="canvas" width="2400" height="4267" aria-label="海报墙预览"></canvas>
-  <details class="help"><summary>使用说明与图片来源</summary><p>选择本地图片、图片文件夹或 ZIP，可以继续添加。无论张数多少，所有图片都会排列在一张画布里；张数增加，单张会变小。铺满模式可能裁切图片边缘；如要保留完整票根或海报，选择“完整海报 · 背景延展”。ZIP 内的图片按文件名排序。图片处理只在浏览器内进行。</p><p>本站不连接豆瓣账户或读取“看过”页面。第三方工具在本机下载封面后，可选择其单张图片所在的文件夹导入；本站不运行其抓取程序。</p></details>
+  <details class="help"><summary>使用说明与图片来源</summary><p>选择本地图片、图片文件夹或 ZIP，可以继续添加。无论张数多少，所有图片都会排列在一张画布里；张数增加，单张会变小。铺满模式可能裁切图片边缘；如要保留完整票根或海报，选择“完整海报 · 背景延展”。普通 ZIP 按文件名排序。导出工具生成的 ZIP 则使用清单中的标记日期筛选“看过”电影；取消勾选可导入其中所有“看过”电影。图片处理只在浏览器内进行。</p><p>本站不连接豆瓣账户或读取“看过”页面。第三方脚本在豆瓣网站运行，ZIP 由用户自行导入；本站不运行其抓取程序。封面图片的权利归相应权利人。</p></details>
 </main>
 <script>
 (() => {
@@ -180,6 +182,7 @@
       if (total > 2000 || u32(end + 12) > 1000000 || start + u32(end + 12) > end)
         throw new Error('ZIP 文件过大或格式不受支持，请先解压后选择图片文件夹。');
       const decoder = new TextDecoder(), entries = [];
+      let manifestEntry = null;
       let pos = start, sizeSum = 0;
       for (let i = 0; i < total; i++) {
         if (pos + 46 > end || u32(pos) !== 0x02014b50) throw new Error('ZIP 目录损坏。');
@@ -188,37 +191,54 @@
         const next = pos + 46 + nameLength + extraLength + commentLength;
         if (next > end) throw new Error('ZIP 目录损坏。');
         const name = decoder.decode(bytes.subarray(pos + 46, pos + 46 + nameLength));
-        if (/\.(jpe?g|png|webp|gif)$/i.test(name) && !name.startsWith('__MACOSX/') && !name.split('/').pop().startsWith('._')) {
+        const entry = {name, flags, method, packed, size, offset: u32(pos + 42)};
+        if (name === 'cover-manifest.json' || name.endsWith('/cover-manifest.json')) {
+          if (size > 2 * 1024 * 1024) throw new Error('豆瓣资源包清单过大。');
+          manifestEntry = entry;
+        } else if (/\.(jpe?g|png|webp|gif)$/i.test(name) && !name.startsWith('__MACOSX/') && !name.split('/').pop().startsWith('._')) {
           sizeSum += size;
           if (size > 25 * 1024 * 1024 || sizeSum > 500 * 1024 * 1024)
             throw new Error('ZIP 解压后的图片过大，请分批导入。');
-          entries.push({name, flags, method, packed, size, offset: u32(pos + 42)});
+          entries.push(entry);
         }
         pos = next;
       }
       if (!entries.length) throw new Error('ZIP 里没有 JPG、PNG、WEBP 或 GIF 图片。');
-      entries.sort((a, b) => a.name.localeCompare(b.name, 'zh-CN', {numeric: true}));
+      async function readEntry(entry) {
+        if (entry.flags & 1 || ![0, 8].includes(entry.method)) throw new Error('不支持的压缩方式');
+        const p = entry.offset;
+        if (p + 30 > bytes.length || u32(p) !== 0x04034b50) throw new Error('图片数据损坏');
+        const from = p + 30 + u16(p + 26) + u16(p + 28);
+        if (from + entry.packed > start) throw new Error('图片数据损坏');
+        let blob = new Blob([bytes.slice(from, from + entry.packed)]);
+        if (entry.method === 8) {
+          if (!('DecompressionStream' in window)) throw new Error('浏览器不支持 ZIP 解压');
+          blob = await new Response(blob.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
+        }
+        if (blob.size !== entry.size) throw new Error('图片数据损坏');
+        return blob;
+      }
+      let selected = entries.sort((a, b) => a.name.localeCompare(b.name, 'zh-CN', {numeric: true}));
+      if (manifestEntry) {
+        const manifest = JSON.parse(await (await readEntry(manifestEntry)).text());
+        if (!Array.isArray(manifest.items)) throw new Error('豆瓣资源包清单格式不正确。');
+        const images = new Map(entries.map(entry => [entry.name, entry]));
+        const year = $('year').value.trim();
+        selected = manifest.items.filter(record => record.category === 'movie' && record.status === 'collect' && record.downloaded
+          && (!$('filterYear').checked || !/^\d{4}$/.test(year) || String(record.mark_date || '').startsWith(year)))
+          .map(record => images.get(record.cover_file)).filter(Boolean);
+        if (!selected.length) throw new Error(`资源包内没有${$('filterYear').checked && /^\d{4}$/.test(year) ? year + ' 年' : ''}已下载的“看过”电影封面。`);
+      }
       let failed = 0, added = 0;
-      for (const entry of entries) {
+      for (const entry of selected) {
         try {
-          if (entry.flags & 1 || ![0, 8].includes(entry.method)) throw new Error('不支持的压缩方式');
-          const p = entry.offset;
-          if (p + 30 > bytes.length || u32(p) !== 0x04034b50) throw new Error('图片数据损坏');
-          const from = p + 30 + u16(p + 26) + u16(p + 28);
-          if (from + entry.packed > start) throw new Error('图片数据损坏');
-          const chunk = bytes.slice(from, from + entry.packed);
-          let blob = new Blob([chunk]);
-          if (entry.method === 8) {
-            if (!('DecompressionStream' in window)) throw new Error('浏览器不支持 ZIP 解压');
-            blob = await new Response(blob.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
-          }
-          if (blob.size !== entry.size) throw new Error('图片数据损坏');
+          const blob = await readEntry(entry);
           items.push(await decode(new File([blob], entry.name.split('/').pop())));
           added++;
         } catch (_) { failed++; }
       }
       if (!added) throw new Error('没有可读取的图片；请先解压 ZIP，再选择图片文件夹。');
-      message = `ZIP 导入 ${added} 张${failed ? `，${failed} 张未能读取` : ''}`;
+      message = `${manifestEntry ? '豆瓣资源包' : 'ZIP'}导入 ${added} 张${failed ? `，${failed} 张未能读取` : ''}`;
     } catch (error) { message = error.message; }
     finally { busy = false; refresh(); $('status').textContent += ` · ${message}`; }
   }
