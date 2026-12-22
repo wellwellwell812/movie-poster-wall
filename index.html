@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>电影海报墙</title>
+<style>
+  :root { color-scheme: dark; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #171815; color: #f1eee7; }
+  main { max-width: 1040px; margin: auto; padding: 32px 20px 64px; }
+  header { margin-bottom: 25px; }
+  h1 { font-size: 26px; font-weight: 500; letter-spacing: .06em; margin: 0 0 7px; }
+  p { color: #aaa99f; line-height: 1.6; margin: 0; }
+  .controls { background: #22231f; border: 1px solid #393b34; padding: 18px; display: flex; align-items: end; gap: 14px; flex-wrap: wrap; }
+  .field { display: grid; gap: 7px; font-size: 12px; color: #b9b9b0; }
+  select, input[type=text] { min-height: 42px; border: 1px solid #52544c; border-radius: 3px; background: #181916; color: #fff; padding: 8px 12px; font: inherit; font-size: 15px; }
+  #year { width: 100px; }
+  button, .pick { min-height: 42px; border: 1px solid #dcd7c9; border-radius: 3px; background: #e8e3d7; color: #171815; padding: 10px 15px; font: inherit; font-size: 14px; cursor: pointer; }
+  button.secondary { background: transparent; color: #e8e3d7; border-color: #77786f; }
+  button:disabled { opacity: .4; cursor: default; }
+  input[type=file] { display: none; }
+  #status { min-height: 24px; margin: 15px 0; font-size: 14px; color: #d2ccbb; }
+  .preview-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .preview-head span { margin: auto; font-size: 13px; color: #aaa99f; }
+  canvas { display: block; width: min(100%, 700px); height: auto; margin: auto; background: #111210; box-shadow: 0 18px 65px #0009; }
+  .help { margin-top: 19px; font-size: 13px; }
+  .help summary { cursor: pointer; color: #e8e3d7; }
+  .help p { margin-top: 10px; }
+  .search { margin: 16px 0 24px; padding: 18px; border: 1px solid #393b34; background: #22231f; }
+  .search h2 { font-size: 17px; font-weight: 500; margin: 0 0 14px; }
+  .search-row { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; }
+  .search-row .wide { flex: 1 1 210px; }
+  .search-row input { width: 100%; }
+  #apiKey { width: 100%; }
+  #searchStatus { margin: 12px 0 0; font-size: 13px; }
+  .results { display: grid; grid-template-columns: repeat(auto-fill, minmax(125px, 1fr)); gap: 12px; margin-top: 16px; }
+  .result { display: block; padding: 7px; border: 1px solid #55584f; background: #191b17; color: #eee; text-align: left; cursor: pointer; }
+  .result img { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: contain; background: #30312c; }
+  .result span { display: block; margin-top: 6px; font-size: 13px; line-height: 1.35; }
+  .credit { margin-top: 15px; font-size: 13px; display: flex; align-items: center; gap: 10px; }
+  .credit img { width: 30px; height: 30px; object-fit: contain; }
+  #drop { outline: none; }
+  #drop.dragging { outline: 2px dashed #ddd7c9; outline-offset: 4px; }
+  @media (max-width: 600px) { main { padding: 22px 12px 40px; } .controls { gap: 10px; } .preview-head { flex-wrap: wrap; } }
+</style>
+</head>
+<body>
+<main id="drop">
+  <header><h1>电影海报墙</h1><p>上传海报或票根照片，生成可分享的年度拼贴。图片仅在你的浏览器中处理。</p></header>
+  <section class="controls" aria-label="排版设置">
+    <label class="field">年份<input id="year" type="text" value="2026" maxlength="12" aria-label="画面上的年份"></label>
+    <label class="field">画面比例<select id="ratio"><option value="3:4">3:4 · 每页最多 64 张</option><option value="4:3">4:3 · 每页最多 66 张</option><option value="9:16" selected>9:16 · 每页最多 96 张</option><option value="16:9">16:9 · 每页最多 90 张</option></select></label>
+    <label class="pick">添加图片<input id="files" type="file" accept="image/*" multiple></label>
+    <button id="clear" class="secondary" disabled>清空图片</button>
+    <button id="save" disabled>下载当前页 PNG</button>
+    <button id="saveAll" class="secondary" disabled>下载全部页面</button>
+  </section>
+  <section class="search" aria-label="搜索电影海报">
+    <h2>搜索电影海报 · TMDB</h2>
+    <div class="search-row">
+      <label class="field wide">电影名字<input id="query" type="text" placeholder="例如：花样年华" autocomplete="off"></label>
+      <label class="field wide">你的 TMDB API Key<input id="apiKey" type="password" placeholder="只在本页使用，不会保存" autocomplete="off"></label>
+      <button id="searchButton">搜索</button>
+    </div>
+    <p id="searchStatus" role="status" aria-live="polite">选择电影后可挑选该片的不同版本海报，再加入墙面。</p>
+    <div id="results" class="results"></div>
+    <p class="credit"><a href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer"><img src="https://www.themoviedb.org/assets/2/v4/logos/v2/blue_square_2-d537fb228cf3ded904ef09b136fe3fec72548ebc1fea3fbbd1ad9e36364db38b.svg" alt="TMDB"></a><span>电影资料与在线海报由 <a href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer">TMDB</a> 提供。This product uses the TMDB API but is not endorsed or certified by TMDB.</span></p>
+  </section>
+  <div id="status" role="status" aria-live="polite">选择图片，或将图片拖进页面。</div>
+  <div class="preview-head"><button id="prev" class="secondary" disabled>上一页</button><span id="pageLabel">预览</span><button id="next" class="secondary" disabled>下一页</button></div>
+  <canvas id="canvas" width="2400" height="4267" aria-label="海报墙预览"></canvas>
+  <details class="help"><summary>使用说明与图片来源</summary><p>图片按选择顺序排列；可以继续添加，不限制总数。每页容量依据画布尺寸、最小卡片尺寸及间距计算，超出时自动分页。海报和票根完整显示，不裁切。导出的画面仅包含年份与图片。</p><p>在线搜索采用 TMDB。它要求 API Key；密钥仅用于你本次浏览器会话的查询，不会写入源码或上传到本站。你可以在 TMDB 账户的 API 设置中申请。IMDb 的正式 API 需要通过 AWS Data Exchange 使用。豆瓣账户登录和“看过”同步尚未接入。</p></details>
+</main>
+<script>
+(() => {
+  'use strict';
+  const SIDE = 96, TOP = 380, BOTTOM = 96, GAP = 16;
+  const MIN_W = 250, MIN_H = 290;
+  const sizes = {'3:4': [2400, 3200], '4:3': [3200, 2400], '9:16': [2400, 4267], '16:9': [4267, 2400]};
+  const $ = id => document.getElementById(id);
+  const canvas = $('canvas'), ctx = canvas.getContext('2d');
+  let items = [], current = 0, busy = false;
+
+  function layout() {
+    const [W, H] = sizes[$('ratio').value];
+    const cols = Math.floor((W - 2 * SIDE + GAP) / (MIN_W + GAP));
+    const rows = Math.floor((H - TOP - BOTTOM + GAP) / (MIN_H + GAP));
+    return {W, H, cols, rows, capacity: cols * rows};
+  }
+  function pageCount() { return Math.max(1, Math.ceil(items.length / layout().capacity)); }
+  function controls() {
+    const count = pageCount();
+    $('clear').disabled = busy || !items.length;
+    $('save').disabled = $('saveAll').disabled = busy || !items.length;
+    $('prev').disabled = busy || current === 0;
+    $('next').disabled = busy || current >= count - 1;
+    $('pageLabel').textContent = items.length ? `${current + 1} / ${count} 页` : '预览';
+    $('status').textContent = busy ? '正在处理图片…' : items.length
+      ? `已添加 ${items.length} 张 · 每页最多 ${layout().capacity} 张 · 共 ${count} 页`
+      : `选择图片，或将图片拖进页面。每页最多 ${layout().capacity} 张。`;
+  }
+  function render() {
+    const {W, H, cols, capacity} = layout();
+    canvas.width = W; canvas.height = H;
+    ctx.fillStyle = '#111210'; ctx.fillRect(0, 0, W, H);
+    const title = $('year').value.trim() || '2026';
+    ctx.fillStyle = '#eee9dd'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = `300 ${title.length > 8 ? 108 : 166}px Georgia, "Times New Roman", serif`;
+    ctx.fillText(title, W / 2, 185, W - 2 * SIDE);
+    ctx.fillStyle = '#777970'; ctx.fillRect(SIDE, 320, W - 2 * SIDE, 2);
+    const page = items.slice(current * capacity, (current + 1) * capacity);
+    if (!page.length) return;
+    const usedRows = Math.ceil(page.length / cols);
+    const tileW = (W - 2 * SIDE - (cols - 1) * GAP) / cols;
+    const tileH = Math.min(410, (H - TOP - BOTTOM - (usedRows - 1) * GAP) / usedRows);
+    const groupH = usedRows * tileH + (usedRows - 1) * GAP;
+    const startY = TOP + (H - TOP - BOTTOM - groupH) / 2;
+    page.forEach((item, i) => {
+      const row = Math.floor(i / cols), col = i % cols;
+      const countInRow = Math.min(cols, page.length - row * cols);
+      const rowW = countInRow * tileW + (countInRow - 1) * GAP;
+      const x = (W - rowW) / 2 + col * (tileW + GAP);
+      const y = startY + row * (tileH + GAP);
+      ctx.fillStyle = '#242620'; ctx.fillRect(x, y, tileW, tileH);
+      const inset = 7, availableW = tileW - inset * 2, availableH = tileH - inset * 2;
+      const scale = Math.min(availableW / item.img.width, availableH / item.img.height);
+      const drawW = item.img.width * scale, drawH = item.img.height * scale;
+      ctx.drawImage(item.img, x + (tileW - drawW) / 2, y + (tileH - drawH) / 2, drawW, drawH);
+    });
+  }
+  function refresh() { current = Math.min(current, pageCount() - 1); render(); controls(); }
+  function decode(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file), img = new Image();
+      img.onload = () => { URL.revokeObjectURL(url); resolve({name: file.name, img}); };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error(file.name + ' 无法读取')); };
+      img.src = url;
+    });
+  }
+  async function tmdb(path, params = {}) {
+    const key = $('apiKey').value.trim();
+    if (!key) throw new Error('请先填写自己的 TMDB API Key。');
+    const url = new URL('https://api.themoviedb.org/3/' + path);
+    url.searchParams.set('api_key', key);
+    Object.entries(params).forEach(([name, value]) => url.searchParams.set(name, value));
+    const response = await fetch(url, {headers: {Accept: 'application/json'}});
+    if (!response.ok) throw new Error(response.status === 401 ? 'API Key 无效。' : `TMDB 查询失败（${response.status}）。`);
+    return response.json();
+  }
+  function searchMessage(message) { $('searchStatus').textContent = message; }
+  function posterCard(poster, label, onSelect) {
+    const button = document.createElement('button'), img = document.createElement('img'), title = document.createElement('span');
+    button.type = 'button'; button.className = 'result';
+    img.src = 'https://image.tmdb.org/t/p/w342' + poster; img.alt = label; img.loading = 'lazy';
+    title.textContent = label; button.append(img, title); button.addEventListener('click', onSelect);
+    return button;
+  }
+  async function searchMovie() {
+    const query = $('query').value.trim();
+    if (!query) { searchMessage('请输入电影名字。'); return; }
+    $('results').replaceChildren(); searchMessage('正在搜索电影…'); $('searchButton').disabled = true;
+    try {
+      const data = await tmdb('search/movie', {query, language: 'zh-CN', include_adult: 'false'});
+      const movies = (data.results || []).filter(movie => movie.poster_path).slice(0, 20);
+      if (!movies.length) { searchMessage('没有找到带海报的电影，可以换一个片名。'); return; }
+      movies.forEach(movie => $('results').append(posterCard(movie.poster_path,
+        `${movie.title} · ${(movie.release_date || '').slice(0, 4) || '年份未知'}`,
+        () => chooseMovie(movie))));
+      searchMessage(`找到 ${movies.length} 部电影。选择一部查看海报版本。`);
+    } catch (error) { searchMessage(error.message); }
+    finally { $('searchButton').disabled = false; }
+  }
+  async function chooseMovie(movie) {
+    $('results').replaceChildren(); searchMessage(`正在加载《${movie.title}》的海报…`);
+    try {
+      const data = await tmdb(`movie/${movie.id}/images`, {include_image_language: 'zh,en,null'});
+      const paths = [...new Set([movie.poster_path, ...(data.posters || []).map(p => p.file_path)])].filter(Boolean).slice(0, 30);
+      paths.forEach((path, index) => $('results').append(posterCard(path, `海报版本 ${index + 1}`, () => addOnlinePoster(path, movie.title))));
+      searchMessage(`《${movie.title}》有 ${paths.length} 张可选海报；点击任意版本加入墙面。`);
+    } catch (error) { searchMessage(error.message); }
+  }
+  async function addOnlinePoster(path, title) {
+    searchMessage(`正在添加《${title}》…`);
+    try {
+      const response = await fetch('https://image.tmdb.org/t/p/w780' + path);
+      if (!response.ok) throw new Error('海报下载失败。');
+      const blob = await response.blob();
+      const item = await decode(new File([blob], title + '.jpg', {type: blob.type || 'image/jpeg'}));
+      items.push(item); refresh(); searchMessage(`《${title}》已加入海报墙。`);
+    } catch (error) { searchMessage('无法将这张在线图片加入导出画布。请改用本地图片上传。'); }
+  }
+  async function add(files) {
+    const chosen = [...files].filter(f => f.type.startsWith('image/'));
+    if (!chosen.length) { $('status').textContent = '请选择图片文件。'; return; }
+    busy = true; controls();
+    const results = await Promise.allSettled(chosen.map(decode));
+    const failed = results.filter(r => r.status === 'rejected');
+    items.push(...results.filter(r => r.status === 'fulfilled').map(r => r.value));
+    busy = false; refresh();
+    if (failed.length) $('status').textContent += ` · ${failed.length} 张未能读取`;
+  }
+  function pngBlob() { return new Promise((resolve, reject) => canvas.toBlob(b => b ? resolve(b) : reject(new Error('PNG 导出失败')), 'image/png')); }
+  function download(blob, name) {
+    const url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+  async function savePage(index) {
+    current = index; refresh();
+    const blob = await pngBlob();
+    download(blob, `${$('year').value.trim() || '2026'}电影海报墙-${$('ratio').value.replace(':', 'x')}-${String(index + 1).padStart(2, '0')}.png`);
+  }
+  $('files').addEventListener('change', e => { add(e.target.files); e.target.value = ''; });
+  $('searchButton').addEventListener('click', searchMovie);
+  $('query').addEventListener('keydown', e => { if (e.key === 'Enter') searchMovie(); });
+  $('ratio').addEventListener('change', () => { current = 0; refresh(); });
+  $('year').addEventListener('input', refresh);
+  $('clear').addEventListener('click', () => { items = []; current = 0; refresh(); });
+  $('prev').addEventListener('click', () => { current--; refresh(); });
+  $('next').addEventListener('click', () => { current++; refresh(); });
+  $('save').addEventListener('click', async () => { try { await savePage(current); } catch (e) { $('status').textContent = e.message; } });
+  $('saveAll').addEventListener('click', async () => {
+    const original = current; busy = true; controls();
+    try { const n = pageCount(); for (let i = 0; i < n; i++) await savePage(i); }
+    catch (e) { $('status').textContent = e.message; }
+    finally { busy = false; current = original; refresh(); }
+  });
+  const drop = $('drop');
+  drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('dragging'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('dragging'));
+  drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('dragging'); add(e.dataTransfer.files); });
+  refresh();
+})();
+</script>
+</body>
+</html>
