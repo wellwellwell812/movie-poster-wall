@@ -166,7 +166,9 @@
       .filter(({info}) => info?.thumburl && /^image\/(jpeg|png|webp)$/.test(info.mime || ''));
     $('results').replaceChildren();
     if (!images.length) { searchMessage('未找到可用图片。商业电影海报通常不在维基共享资源中，可改用本地上传或 TMDB。'); return; }
-    images.forEach(({page, info}) => {
+    const exact = images.filter(({page}) => page.title.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
+    const shown = exact.length ? exact : images;
+    shown.forEach(({page, info}) => {
       const wrap = document.createElement('div'), link = document.createElement('a');
       const license = info.extmetadata?.LicenseShortName?.value || '请查看许可';
       wrap.className = 'result-wrap';
@@ -176,7 +178,7 @@
       link.href = info.descriptionurl; link.target = '_blank'; link.rel = 'noopener noreferrer';
       link.textContent = `来源与许可：${license}`; wrap.append(link); $('results').append(wrap);
     });
-    searchMessage(`找到 ${images.length} 张图片。请核对片名及许可，点击图片加入墙面。`);
+    searchMessage(`找到 ${shown.length} 张图片。请核对片名及许可，点击图片加入墙面。`);
   }
   function posterCard(poster, label, onSelect, fullUrl = false) {
     const button = document.createElement('button'), img = document.createElement('img'), title = document.createElement('span');
