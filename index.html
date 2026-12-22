@@ -27,21 +27,11 @@
   .help { margin-top: 19px; font-size: 13px; }
   .help summary { cursor: pointer; color: #e8e3d7; }
   .help p { margin-top: 10px; }
-  .search { margin: 16px 0 24px; padding: 18px; border: 1px solid #393b34; background: #22231f; }
-  .search h2 { font-size: 17px; font-weight: 500; margin: 0 0 14px; }
-  .search-row { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; }
-  .search-row .wide { flex: 1 1 210px; }
-  .search-row input { width: 100%; }
-  #apiKey { width: 100%; }
-  #searchStatus { margin: 12px 0 0; font-size: 13px; }
-  .results { display: grid; grid-template-columns: repeat(auto-fill, minmax(125px, 1fr)); gap: 12px; margin-top: 16px; }
-  .result { display: block; padding: 7px; border: 1px solid #55584f; background: #191b17; color: #eee; text-align: left; cursor: pointer; }
-  .result img { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: contain; background: #30312c; }
-  .result span { display: block; margin-top: 6px; font-size: 13px; line-height: 1.35; }
-  .result-wrap a { display: block; margin-top: 5px; font-size: 12px; color: #bbd9d6; }
+  .import-note { margin: 16px 0 24px; padding: 18px; border: 1px solid #393b34; background: #22231f; }
+  .import-note h2 { font-size: 17px; font-weight: 500; margin: 0 0 8px; }
+  .import-note p + p { margin-top: 8px; }
+  .import-note code { color: #e8e3d7; }
   [hidden] { display: none !important; }
-  .credit { margin-top: 15px; font-size: 13px; display: flex; align-items: center; gap: 10px; }
-  .credit img { width: 30px; height: 30px; object-fit: contain; }
   #drop { outline: none; }
   #drop.dragging { outline: 2px dashed #ddd7c9; outline-offset: 4px; }
   @media (max-width: 600px) { main { padding: 22px 12px 40px; } .controls { gap: 10px; } .preview-head { flex-wrap: wrap; } }
@@ -52,90 +42,94 @@
   <header><h1>电影海报墙</h1><p>上传海报或票根照片，生成可分享的年度拼贴。图片仅在你的浏览器中处理。</p></header>
   <section class="controls" aria-label="排版设置">
     <label class="field">年份<input id="year" type="text" value="2026" maxlength="12" aria-label="画面上的年份"></label>
-    <label class="field">画面比例<select id="ratio"><option value="3:4">3:4 · 每页最多 64 张</option><option value="4:3">4:3 · 每页最多 66 张</option><option value="9:16" selected>9:16 · 每页最多 96 张</option><option value="16:9">16:9 · 每页最多 90 张</option></select></label>
+    <label class="field">画面比例<select id="ratio"><option value="3:4">3:4</option><option value="4:3">4:3</option><option value="9:16" selected>9:16</option><option value="16:9">16:9</option></select></label>
+    <label class="field">海报显示<select id="fit"><option value="cover">铺满格子 · 边缘可能裁切</option><option value="contain">完整海报 · 背景延展</option></select></label>
     <label class="pick">添加图片<input id="files" type="file" accept="image/*" multiple></label>
     <label class="pick">选择图片文件夹<input id="folder" type="file" accept="image/*" webkitdirectory multiple></label>
     <label class="pick">导入封面 ZIP<input id="zip" type="file" accept=".zip,application/zip,application/x-zip-compressed"></label>
     <button id="clear" class="secondary" disabled>清空图片</button>
-    <button id="save" disabled>下载当前页 PNG</button>
-    <button id="saveAll" class="secondary" disabled>下载全部页面</button>
+    <button id="save" disabled>下载海报墙 PNG</button>
   </section>
-  <section class="search" aria-label="搜索电影海报">
-    <h2>搜索电影海报</h2>
-    <div class="search-row">
-      <label class="field">图片来源<select id="source"><option value="commons">维基共享资源 · 免 Key</option><option value="tmdb">TMDB · 海报更全</option></select></label>
-      <label class="field wide">电影名字<input id="query" type="text" placeholder="例如：花样年华" autocomplete="off"></label>
-      <label class="field wide" id="keyField" hidden>你的 TMDB API Key<input id="apiKey" type="password" placeholder="只在本页使用，不会保存" autocomplete="off"></label>
-      <button id="searchButton">搜索</button>
-    </div>
-    <p id="searchStatus" role="status" aria-live="polite">免 Key 搜索只收录维基共享资源中的图片，许多商业电影海报可能找不到。</p>
-    <div id="results" class="results"></div>
-    <p class="credit">维基图片请查看每张图片的来源与许可；分享成品时遵守对应使用条件。</p>
-    <p class="credit"><a href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer"><img src="https://www.themoviedb.org/assets/2/v4/logos/v2/blue_square_2-d537fb228cf3ded904ef09b136fe3fec72548ebc1fea3fbbd1ad9e36364db38b.svg" alt="TMDB"></a><span>TMDB 模式中的电影资料与海报由 <a href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer">TMDB</a> 提供。This product uses the TMDB API but is not endorsed or certified by TMDB.</span></p>
+  <section class="import-note" aria-label="豆瓣封面导入说明">
+    <h2>从豆瓣记录制作</h2>
+    <p>如果已在自己的电脑上取得电影封面，选择保存封面的文件夹或 ZIP，即可生成海报墙。</p>
+    <p>本站暂不能通过输入豆瓣 ID 自动读取“看过”：公开网页需要获授权的数据接口和服务端。请不要在这里填写豆瓣密码或 Cookie。</p>
   </section>
   <div id="status" role="status" aria-live="polite">选择图片、图片文件夹或 ZIP，也可以将图片拖进页面。</div>
-  <div class="preview-head"><button id="prev" class="secondary" disabled>上一页</button><span id="pageLabel">预览</span><button id="next" class="secondary" disabled>下一页</button></div>
+  <div class="preview-head"><span id="pageLabel">预览</span></div>
   <canvas id="canvas" width="2400" height="4267" aria-label="海报墙预览"></canvas>
-  <details class="help"><summary>使用说明与图片来源</summary><p>图片按选择顺序排列；可以继续添加，不限制总数。可以直接选择本地图片文件夹，或导入含 JPG、PNG、WEBP、GIF 封面的 ZIP；ZIP 内的子文件夹也会读取，按文件名排序。处理全在浏览器内进行。每页容量依据画布尺寸、最小卡片尺寸及间距计算，超出时自动分页。海报和票根完整显示，不裁切。导出的画面仅包含年份与图片。</p><p>维基共享资源搜索无需账号或密钥，但大多数商业电影海报没有开放许可，可能搜索不到。TMDB 海报较全，要求你临时填写自己的 API Key；密钥不会写入源码或保存到本站。IMDb 的正式 API 需要通过 AWS Data Exchange 使用。豆瓣账户登录和“看过”同步尚未接入；本地 ZIP 导入不会从豆瓣获取图片。</p></details>
+  <details class="help"><summary>使用说明与图片来源</summary><p>选择本地图片、图片文件夹或 ZIP，可以继续添加。无论张数多少，所有图片都会排列在一张画布里；张数增加，单张会变小。铺满模式可能裁切图片边缘；如要保留完整票根或海报，选择“完整海报 · 背景延展”。ZIP 内的图片按文件名排序。图片处理只在浏览器内进行。</p><p>本站不连接豆瓣账户或读取“看过”页面。第三方工具在本机下载封面后，可选择其单张图片所在的文件夹导入；本站不运行其抓取程序。</p></details>
 </main>
 <script>
 (() => {
   'use strict';
-  const SIDE = 96, TOP = 380, BOTTOM = 96, GAP = 16;
-  const MIN_W = 250, MIN_H = 290;
+  const TOP = 330, GAP = 8;
   const sizes = {'3:4': [2400, 3200], '4:3': [3200, 2400], '9:16': [2400, 4267], '16:9': [4267, 2400]};
   const $ = id => document.getElementById(id);
   const canvas = $('canvas'), ctx = canvas.getContext('2d');
-  let items = [], current = 0, busy = false;
+  let items = [], busy = false;
 
   function layout() {
     const [W, H] = sizes[$('ratio').value];
-    const cols = Math.floor((W - 2 * SIDE + GAP) / (MIN_W + GAP));
-    const rows = Math.floor((H - TOP - BOTTOM + GAP) / (MIN_H + GAP));
-    return {W, H, cols, rows, capacity: cols * rows};
+    const n = items.length;
+    if (!n) return {W, H, rowCounts: []};
+    const posterRatio = 2 / 3, usableH = H - TOP;
+    let best = {cost: Infinity, counts: [n]};
+    for (let rows = 1; rows <= n; rows++) {
+      const base = Math.floor(n / rows), extra = n % rows;
+      const counts = Array.from({length: rows}, (_, i) => base + (i < extra ? 1 : 0));
+      const tileH = (usableH - GAP * (rows - 1)) / rows;
+      if (tileH <= 0) break;
+      const cost = counts.reduce((sum, count) => {
+        const tileW = (W - GAP * (count - 1)) / count;
+        return sum + count * Math.abs(Math.log(tileW / tileH / posterRatio));
+      }, 0) / n;
+      if (cost < best.cost) best = {cost, counts};
+    }
+    return {W, H, rowCounts: best.counts};
   }
-  function pageCount() { return Math.max(1, Math.ceil(items.length / layout().capacity)); }
   function controls() {
-    const count = pageCount();
     $('clear').disabled = busy || !items.length;
-    $('save').disabled = $('saveAll').disabled = busy || !items.length;
-    $('prev').disabled = busy || current === 0;
-    $('next').disabled = busy || current >= count - 1;
-    $('pageLabel').textContent = items.length ? `${current + 1} / ${count} 页` : '预览';
+    $('save').disabled = busy || !items.length;
+    $('pageLabel').textContent = items.length ? `${items.length} 张 · 一张画布` : '预览';
     $('status').textContent = busy ? '正在处理图片…' : items.length
-      ? `已添加 ${items.length} 张 · 每页最多 ${layout().capacity} 张 · 共 ${count} 页`
-      : `选择图片，或将图片拖进页面。每页最多 ${layout().capacity} 张。`;
+      ? `已添加 ${items.length} 张 · 自动调整大小，铺满一张画布`
+      : '选择图片、图片文件夹或 ZIP，也可以将图片拖进页面。';
   }
   function render() {
-    const {W, H, cols, capacity} = layout();
+    const {W, H, rowCounts} = layout();
     canvas.width = W; canvas.height = H;
     ctx.fillStyle = '#111210'; ctx.fillRect(0, 0, W, H);
     const title = $('year').value.trim() || '2026';
     ctx.fillStyle = '#eee9dd'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.font = `300 ${title.length > 8 ? 108 : 166}px Georgia, "Times New Roman", serif`;
-    ctx.fillText(title, W / 2, 185, W - 2 * SIDE);
-    ctx.fillStyle = '#777970'; ctx.fillRect(SIDE, 320, W - 2 * SIDE, 2);
-    const page = items.slice(current * capacity, (current + 1) * capacity);
-    if (!page.length) return;
-    const usedRows = Math.ceil(page.length / cols);
-    const tileW = (W - 2 * SIDE - (cols - 1) * GAP) / cols;
-    const tileH = Math.min(410, (H - TOP - BOTTOM - (usedRows - 1) * GAP) / usedRows);
-    const groupH = usedRows * tileH + (usedRows - 1) * GAP;
-    const startY = TOP + (H - TOP - BOTTOM - groupH) / 2;
-    page.forEach((item, i) => {
-      const row = Math.floor(i / cols), col = i % cols;
-      const countInRow = Math.min(cols, page.length - row * cols);
-      const rowW = countInRow * tileW + (countInRow - 1) * GAP;
-      const x = (W - rowW) / 2 + col * (tileW + GAP);
-      const y = startY + row * (tileH + GAP);
-      ctx.fillStyle = '#242620'; ctx.fillRect(x, y, tileW, tileH);
-      const inset = 7, availableW = tileW - inset * 2, availableH = tileH - inset * 2;
-      const scale = Math.min(availableW / item.img.width, availableH / item.img.height);
-      const drawW = item.img.width * scale, drawH = item.img.height * scale;
-      ctx.drawImage(item.img, x + (tileW - drawW) / 2, y + (tileH - drawH) / 2, drawW, drawH);
+    ctx.fillText(title, W / 2, 158, W - 160);
+    if (!rowCounts.length) return;
+    const tileH = (H - TOP - GAP * (rowCounts.length - 1)) / rowCounts.length;
+    let index = 0;
+    rowCounts.forEach((count, row) => {
+      const tileW = (W - GAP * (count - 1)) / count;
+      for (let col = 0; col < count; col++) {
+        const item = items[index++], x = col * (tileW + GAP), y = TOP + row * (tileH + GAP);
+        const scale = $('fit').value === 'cover'
+          ? Math.max(tileW / item.img.width, tileH / item.img.height)
+          : Math.min(tileW / item.img.width, tileH / item.img.height);
+        ctx.save(); ctx.beginPath(); ctx.rect(x, y, tileW, tileH); ctx.clip();
+        if ($('fit').value === 'contain') {
+          // A soft extension fills the tile while the original poster remains entirely visible.
+          const bgScale = Math.max(tileW / item.img.width, tileH / item.img.height);
+          ctx.filter = `blur(${Math.max(12, Math.min(tileW, tileH) / 15)}px) brightness(0.48)`;
+          ctx.drawImage(item.img, x + (tileW - item.img.width * bgScale) / 2,
+            y + (tileH - item.img.height * bgScale) / 2, item.img.width * bgScale, item.img.height * bgScale);
+          ctx.filter = 'none';
+        }
+        const drawW = item.img.width * scale, drawH = item.img.height * scale;
+        ctx.drawImage(item.img, x + (tileW - drawW) / 2, y + (tileH - drawH) / 2, drawW, drawH);
+        ctx.restore();
+      }
     });
   }
-  function refresh() { current = Math.min(current, pageCount() - 1); render(); controls(); }
+  function refresh() { render(); controls(); }
   function decode(file) {
     return new Promise((resolve, reject) => {
       const url = URL.createObjectURL(file), img = new Image();
@@ -143,89 +137,6 @@
       img.onerror = () => { URL.revokeObjectURL(url); reject(new Error(file.name + ' 无法读取')); };
       img.src = url;
     });
-  }
-  async function tmdb(path, params = {}) {
-    const key = $('apiKey').value.trim();
-    if (!key) throw new Error('请先填写自己的 TMDB API Key。');
-    const url = new URL('https://api.themoviedb.org/3/' + path);
-    url.searchParams.set('api_key', key);
-    Object.entries(params).forEach(([name, value]) => url.searchParams.set(name, value));
-    const response = await fetch(url, {headers: {Accept: 'application/json'}});
-    if (!response.ok) throw new Error(response.status === 401 ? 'API Key 无效。' : `TMDB 查询失败（${response.status}）。`);
-    return response.json();
-  }
-  function searchMessage(message) { $('searchStatus').textContent = message; }
-  async function commonsSearch(query) {
-    const url = new URL('https://commons.wikimedia.org/w/api.php');
-    Object.entries({action: 'query', format: 'json', origin: '*', generator: 'search',
-      gsrsearch: query + ' film poster', gsrnamespace: '6', gsrlimit: '30',
-      prop: 'imageinfo', iiprop: 'url|extmetadata|mime', iiurlwidth: '400'}).forEach(([key, value]) => url.searchParams.set(key, value));
-    const response = await fetch(url);
-    if (!response.ok) throw new Error('维基共享资源暂时无法搜索。');
-    const data = await response.json();
-    const pages = Object.values(data.query?.pages || {});
-    const images = pages.map(page => ({page, info: page.imageinfo?.[0]}))
-      .filter(({info}) => info?.thumburl && /^image\/(jpeg|png|webp)$/.test(info.mime || ''));
-    $('results').replaceChildren();
-    if (!images.length) { searchMessage('未找到可用图片。商业电影海报通常不在维基共享资源中，可改用本地上传或 TMDB。'); return; }
-    const exact = images.filter(({page}) => page.title.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
-    const shown = exact.length ? exact : images;
-    shown.forEach(({page, info}) => {
-      const wrap = document.createElement('div'), link = document.createElement('a');
-      const license = info.extmetadata?.LicenseShortName?.value || '请查看许可';
-      wrap.className = 'result-wrap';
-      wrap.append(posterCard(info.thumburl, page.title.replace(/^File:/, ''),
-        () => addRemotePoster(info.url, page.title.replace(/^File:/, '')),
-        true));
-      link.href = info.descriptionurl; link.target = '_blank'; link.rel = 'noopener noreferrer';
-      link.textContent = `来源与许可：${license}`; wrap.append(link); $('results').append(wrap);
-    });
-    searchMessage(`找到 ${shown.length} 张图片。请核对片名及许可，点击图片加入墙面。`);
-  }
-  function posterCard(poster, label, onSelect, fullUrl = false) {
-    const button = document.createElement('button'), img = document.createElement('img'), title = document.createElement('span');
-    button.type = 'button'; button.className = 'result';
-    img.src = fullUrl ? poster : 'https://image.tmdb.org/t/p/w342' + poster; img.alt = label; img.loading = 'lazy';
-    title.textContent = label; button.append(img, title); button.addEventListener('click', onSelect);
-    return button;
-  }
-  async function searchMovie() {
-    const query = $('query').value.trim();
-    if (!query) { searchMessage('请输入电影名字。'); return; }
-    $('results').replaceChildren(); searchMessage('正在搜索电影…'); $('searchButton').disabled = true;
-    try {
-      if ($('source').value === 'commons') { await commonsSearch(query); return; }
-      const data = await tmdb('search/movie', {query, language: 'zh-CN', include_adult: 'false'});
-      const movies = (data.results || []).filter(movie => movie.poster_path).slice(0, 20);
-      if (!movies.length) { searchMessage('没有找到带海报的电影，可以换一个片名。'); return; }
-      movies.forEach(movie => $('results').append(posterCard(movie.poster_path,
-        `${movie.title} · ${(movie.release_date || '').slice(0, 4) || '年份未知'}`,
-        () => chooseMovie(movie))));
-      searchMessage(`找到 ${movies.length} 部电影。选择一部查看海报版本。`);
-    } catch (error) { searchMessage(error.message); }
-    finally { $('searchButton').disabled = false; }
-  }
-  async function chooseMovie(movie) {
-    $('results').replaceChildren(); searchMessage(`正在加载《${movie.title}》的海报…`);
-    try {
-      const data = await tmdb(`movie/${movie.id}/images`, {include_image_language: 'zh,en,null'});
-      const paths = [...new Set([movie.poster_path, ...(data.posters || []).map(p => p.file_path)])].filter(Boolean).slice(0, 30);
-      paths.forEach((path, index) => $('results').append(posterCard(path, `海报版本 ${index + 1}`, () => addOnlinePoster(path, movie.title))));
-      searchMessage(`《${movie.title}》有 ${paths.length} 张可选海报；点击任意版本加入墙面。`);
-    } catch (error) { searchMessage(error.message); }
-  }
-  async function addOnlinePoster(path, title) {
-    return addRemotePoster('https://image.tmdb.org/t/p/w780' + path, title);
-  }
-  async function addRemotePoster(url, title) {
-    searchMessage(`正在添加《${title}》…`);
-    try {
-      const response = await fetch(url);
-      if (!response.ok) throw new Error('海报下载失败。');
-      const blob = await response.blob();
-      const item = await decode(new File([blob], title + '.jpg', {type: blob.type || 'image/jpeg'}));
-      items.push(item); refresh(); searchMessage(`《${title}》已加入海报墙。`);
-    } catch (error) { searchMessage('无法将这张在线图片加入导出画布。请改用本地图片上传。'); }
   }
   async function add(files) {
     const chosen = [...files].filter(f => f.type.startsWith('image/'));
@@ -305,33 +216,17 @@
     a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
   }
-  async function savePage(index) {
-    current = index; refresh();
-    const blob = await pngBlob();
-    download(blob, `${$('year').value.trim() || '2026'}电影海报墙-${$('ratio').value.replace(':', 'x')}-${String(index + 1).padStart(2, '0')}.png`);
+  async function savePoster() {
+    download(await pngBlob(), `${$('year').value.trim() || '2026'}电影海报墙-${$('ratio').value.replace(':', 'x')}.png`);
   }
   $('files').addEventListener('change', e => { add(e.target.files); e.target.value = ''; });
   $('folder').addEventListener('change', e => { add([...e.target.files].sort((a, b) => a.webkitRelativePath.localeCompare(b.webkitRelativePath, 'zh-CN', {numeric: true}))); e.target.value = ''; });
   $('zip').addEventListener('change', e => { addZip(e.target.files[0]); e.target.value = ''; });
-  $('source').addEventListener('change', () => {
-    $('keyField').hidden = $('source').value !== 'tmdb';
-    $('results').replaceChildren();
-    searchMessage($('source').value === 'tmdb' ? '输入 Key 后搜索电影并挑选海报版本。' : '免 Key 搜索只收录维基共享资源中的图片，许多商业电影海报可能找不到。');
-  });
-  $('searchButton').addEventListener('click', searchMovie);
-  $('query').addEventListener('keydown', e => { if (e.key === 'Enter') searchMovie(); });
-  $('ratio').addEventListener('change', () => { current = 0; refresh(); });
+  $('ratio').addEventListener('change', refresh);
+  $('fit').addEventListener('change', refresh);
   $('year').addEventListener('input', refresh);
-  $('clear').addEventListener('click', () => { items = []; current = 0; refresh(); });
-  $('prev').addEventListener('click', () => { current--; refresh(); });
-  $('next').addEventListener('click', () => { current++; refresh(); });
-  $('save').addEventListener('click', async () => { try { await savePage(current); } catch (e) { $('status').textContent = e.message; } });
-  $('saveAll').addEventListener('click', async () => {
-    const original = current; busy = true; controls();
-    try { const n = pageCount(); for (let i = 0; i < n; i++) await savePage(i); }
-    catch (e) { $('status').textContent = e.message; }
-    finally { busy = false; current = original; refresh(); }
-  });
+  $('clear').addEventListener('click', () => { items = []; refresh(); });
+  $('save').addEventListener('click', async () => { try { await savePoster(); } catch (e) { $('status').textContent = e.message; } });
   const drop = $('drop');
   drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('dragging'); });
   drop.addEventListener('dragleave', () => drop.classList.remove('dragging'));
