@@ -34,28 +34,39 @@
   [hidden] { display: none !important; }
   #drop { outline: none; }
   #drop.dragging { outline: 2px dashed #ddd7c9; outline-offset: 4px; }
-  @media (max-width: 600px) { main { padding: 22px 12px 40px; } .controls { gap: 10px; } .preview-head { flex-wrap: wrap; } }
+  @media (max-width: 600px) {
+    main { padding: 22px 12px 40px; }
+    .controls { gap: 10px; padding: 14px; }
+    .controls .field, .controls .field select { width: 100%; }
+    .controls .pick, .controls button { flex: 1 1 100%; text-align: center; min-height: 48px; }
+    .controls .field:nth-child(-n+2) { flex: 1 1 calc(50% - 10px); width: auto; }
+    .controls .field:nth-child(-n+2) select { width: 100%; }
+    #year { width: 100%; }
+    #folder { display: none; }
+    .folder-pick { display: none; }
+  }
 </style>
 </head>
 <body>
 <main id="drop">
-  <header><h1>电影海报墙</h1><p>上传海报或票根照片，生成可分享的年度拼贴。图片仅在你的浏览器中处理。</p></header>
+  <header><h1>电影海报墙</h1><p>手机可直接从相册多选海报、票根或截图。图片仅在你的浏览器中处理。</p></header>
   <section class="controls" aria-label="排版设置">
     <label class="field">年份<input id="year" type="text" value="2026" maxlength="12" aria-label="画面上的年份"></label>
     <label class="field">画面比例<select id="ratio"><option value="3:4">3:4</option><option value="4:3">4:3</option><option value="9:16" selected>9:16</option><option value="16:9">16:9</option></select></label>
     <label class="field">海报显示<select id="fit"><option value="cover">铺满格子 · 边缘可能裁切</option><option value="contain">完整海报 · 背景延展</option></select></label>
-    <label class="pick">添加图片<input id="files" type="file" accept="image/*" multiple></label>
-    <label class="pick">选择图片文件夹<input id="folder" type="file" accept="image/*" webkitdirectory multiple></label>
+    <label class="pick">从相册或文件添加图片<input id="files" type="file" accept="image/*" multiple></label>
+    <label class="pick folder-pick">选择图片文件夹<input id="folder" type="file" accept="image/*" webkitdirectory multiple></label>
     <label class="pick">导入封面 ZIP<input id="zip" type="file" accept=".zip,application/zip,application/x-zip-compressed"></label>
     <button id="clear" class="secondary" disabled>清空图片</button>
     <button id="save" disabled>下载海报墙 PNG</button>
+    <button id="share" class="secondary" hidden disabled>保存或分享至手机</button>
   </section>
   <section class="import-note" aria-label="豆瓣封面导入说明">
     <h2>从豆瓣记录制作</h2>
-    <p>如果已在自己的电脑上取得电影封面，选择保存封面的文件夹或 ZIP，即可生成海报墙。</p>
+    <p>手机端可从相册一次选多张海报或票根，也能从“文件”选择已有的封面 ZIP。已在电脑上取得封面的朋友，可选择文件夹导入。</p>
     <p>本站暂不能通过输入豆瓣 ID 自动读取“看过”：公开网页需要获授权的数据接口和服务端。请不要在这里填写豆瓣密码或 Cookie。</p>
   </section>
-  <div id="status" role="status" aria-live="polite">选择图片、图片文件夹或 ZIP，也可以将图片拖进页面。</div>
+  <div id="status" role="status" aria-live="polite">从相册、文件或 ZIP 选择图片。</div>
   <div class="preview-head"><span id="pageLabel">预览</span></div>
   <canvas id="canvas" width="2400" height="4267" aria-label="海报墙预览"></canvas>
   <details class="help"><summary>使用说明与图片来源</summary><p>选择本地图片、图片文件夹或 ZIP，可以继续添加。无论张数多少，所有图片都会排列在一张画布里；张数增加，单张会变小。铺满模式可能裁切图片边缘；如要保留完整票根或海报，选择“完整海报 · 背景延展”。ZIP 内的图片按文件名排序。图片处理只在浏览器内进行。</p><p>本站不连接豆瓣账户或读取“看过”页面。第三方工具在本机下载封面后，可选择其单张图片所在的文件夹导入；本站不运行其抓取程序。</p></details>
@@ -91,6 +102,7 @@
   function controls() {
     $('clear').disabled = busy || !items.length;
     $('save').disabled = busy || !items.length;
+    $('share').disabled = busy || !items.length;
     $('pageLabel').textContent = items.length ? `${items.length} 张 · 一张画布` : '预览';
     $('status').textContent = busy ? '正在处理图片…' : items.length
       ? `已添加 ${items.length} 张 · 自动调整大小，铺满一张画布`
@@ -219,6 +231,12 @@
   async function savePoster() {
     download(await pngBlob(), `${$('year').value.trim() || '2026'}电影海报墙-${$('ratio').value.replace(':', 'x')}.png`);
   }
+  async function sharePoster() {
+    const name = `${$('year').value.trim() || '2026'}电影海报墙.png`;
+    const file = new File([await pngBlob()], name, {type: 'image/png'});
+    if (navigator.canShare?.({files: [file]})) await navigator.share({files: [file]});
+    else download(file, name);
+  }
   $('files').addEventListener('change', e => { add(e.target.files); e.target.value = ''; });
   $('folder').addEventListener('change', e => { add([...e.target.files].sort((a, b) => a.webkitRelativePath.localeCompare(b.webkitRelativePath, 'zh-CN', {numeric: true}))); e.target.value = ''; });
   $('zip').addEventListener('change', e => { addZip(e.target.files[0]); e.target.value = ''; });
@@ -227,6 +245,15 @@
   $('year').addEventListener('input', refresh);
   $('clear').addEventListener('click', () => { items = []; refresh(); });
   $('save').addEventListener('click', async () => { try { await savePoster(); } catch (e) { $('status').textContent = e.message; } });
+  $('share').hidden = !(navigator.share && navigator.canShare);
+  $('share').addEventListener('click', async () => {
+    try { await sharePoster(); }
+    catch (e) {
+      if (e.name === 'AbortError') return;
+      try { await savePoster(); $('status').textContent = '分享不可用，已改为下载 PNG。'; }
+      catch (_) { $('status').textContent = '手机保存失败，请稍后重试。'; }
+    }
+  });
   const drop = $('drop');
   drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('dragging'); });
   drop.addEventListener('dragleave', () => drop.classList.remove('dragging'));
