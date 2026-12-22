@@ -54,6 +54,8 @@
     <label class="field">年份<input id="year" type="text" value="2026" maxlength="12" aria-label="画面上的年份"></label>
     <label class="field">画面比例<select id="ratio"><option value="3:4">3:4 · 每页最多 64 张</option><option value="4:3">4:3 · 每页最多 66 张</option><option value="9:16" selected>9:16 · 每页最多 96 张</option><option value="16:9">16:9 · 每页最多 90 张</option></select></label>
     <label class="pick">添加图片<input id="files" type="file" accept="image/*" multiple></label>
+    <label class="pick">选择图片文件夹<input id="folder" type="file" accept="image/*" webkitdirectory multiple></label>
+    <label class="pick">导入封面 ZIP<input id="zip" type="file" accept=".zip,application/zip,application/x-zip-compressed"></label>
     <button id="clear" class="secondary" disabled>清空图片</button>
     <button id="save" disabled>下载当前页 PNG</button>
     <button id="saveAll" class="secondary" disabled>下载全部页面</button>
@@ -71,10 +73,10 @@
     <p class="credit">维基图片请查看每张图片的来源与许可；分享成品时遵守对应使用条件。</p>
     <p class="credit"><a href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer"><img src="https://www.themoviedb.org/assets/2/v4/logos/v2/blue_square_2-d537fb228cf3ded904ef09b136fe3fec72548ebc1fea3fbbd1ad9e36364db38b.svg" alt="TMDB"></a><span>TMDB 模式中的电影资料与海报由 <a href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer">TMDB</a> 提供。This product uses the TMDB API but is not endorsed or certified by TMDB.</span></p>
   </section>
-  <div id="status" role="status" aria-live="polite">选择图片，或将图片拖进页面。</div>
+  <div id="status" role="status" aria-live="polite">选择图片、图片文件夹或 ZIP，也可以将图片拖进页面。</div>
   <div class="preview-head"><button id="prev" class="secondary" disabled>上一页</button><span id="pageLabel">预览</span><button id="next" class="secondary" disabled>下一页</button></div>
   <canvas id="canvas" width="2400" height="4267" aria-label="海报墙预览"></canvas>
-  <details class="help"><summary>使用说明与图片来源</summary><p>图片按选择顺序排列；可以继续添加，不限制总数。每页容量依据画布尺寸、最小卡片尺寸及间距计算，超出时自动分页。海报和票根完整显示，不裁切。导出的画面仅包含年份与图片。</p><p>维基共享资源搜索无需账号或密钥，但大多数商业电影海报没有开放许可，可能搜索不到。TMDB 海报较全，要求你临时填写自己的 API Key；密钥不会写入源码或保存到本站。IMDb 的正式 API 需要通过 AWS Data Exchange 使用。豆瓣账户登录和“看过”同步尚未接入。</p></details>
+  <details class="help"><summary>使用说明与图片来源</summary><p>图片按选择顺序排列；可以继续添加，不限制总数。可以直接选择本地图片文件夹，或导入含 JPG、PNG、WEBP、GIF 封面的 ZIP；ZIP 内的子文件夹也会读取，按文件名排序。处理全在浏览器内进行。每页容量依据画布尺寸、最小卡片尺寸及间距计算，超出时自动分页。海报和票根完整显示，不裁切。导出的画面仅包含年份与图片。</p><p>维基共享资源搜索无需账号或密钥，但大多数商业电影海报没有开放许可，可能搜索不到。TMDB 海报较全，要求你临时填写自己的 API Key；密钥不会写入源码或保存到本站。IMDb 的正式 API 需要通过 AWS Data Exchange 使用。豆瓣账户登录和“看过”同步尚未接入；本地 ZIP 导入不会从豆瓣获取图片。</p></details>
 </main>
 <script>
 (() => {
@@ -235,6 +237,68 @@
     busy = false; refresh();
     if (failed.length) $('status').textContent += ` · ${failed.length} 张未能读取`;
   }
+  async function addZip(file) {
+    if (!file) return;
+    if (busy) { $('status').textContent = '请等待当前图片处理完成。'; return; }
+    busy = true; controls();
+    $('status').textContent = '正在读取 ZIP 中的图片…';
+    let message = '';
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const view = new DataView(bytes.buffer);
+      const u16 = n => view.getUint16(n, true), u32 = n => view.getUint32(n, true);
+      // The central directory contains the reliable sizes even when local headers use data descriptors.
+      let end = -1;
+      for (let p = bytes.length - 22; p >= Math.max(0, bytes.length - 65557); p--) {
+        if (u32(p) === 0x06054b50 && p + 22 + u16(p + 20) === bytes.length) { end = p; break; }
+      }
+      if (end < 0 || u16(end + 4) || u16(end + 6)) throw new Error('无法读取这个 ZIP，请先解压后选择图片文件夹。');
+      const total = u16(end + 10), start = u32(end + 16);
+      if (total > 2000 || u32(end + 12) > 1000000 || start + u32(end + 12) > end)
+        throw new Error('ZIP 文件过大或格式不受支持，请先解压后选择图片文件夹。');
+      const decoder = new TextDecoder(), entries = [];
+      let pos = start, sizeSum = 0;
+      for (let i = 0; i < total; i++) {
+        if (pos + 46 > end || u32(pos) !== 0x02014b50) throw new Error('ZIP 目录损坏。');
+        const flags = u16(pos + 8), method = u16(pos + 10), packed = u32(pos + 20), size = u32(pos + 24);
+        const nameLength = u16(pos + 28), extraLength = u16(pos + 30), commentLength = u16(pos + 32);
+        const next = pos + 46 + nameLength + extraLength + commentLength;
+        if (next > end) throw new Error('ZIP 目录损坏。');
+        const name = decoder.decode(bytes.subarray(pos + 46, pos + 46 + nameLength));
+        if (/\.(jpe?g|png|webp|gif)$/i.test(name) && !name.startsWith('__MACOSX/') && !name.split('/').pop().startsWith('._')) {
+          sizeSum += size;
+          if (size > 25 * 1024 * 1024 || sizeSum > 500 * 1024 * 1024)
+            throw new Error('ZIP 解压后的图片过大，请分批导入。');
+          entries.push({name, flags, method, packed, size, offset: u32(pos + 42)});
+        }
+        pos = next;
+      }
+      if (!entries.length) throw new Error('ZIP 里没有 JPG、PNG、WEBP 或 GIF 图片。');
+      entries.sort((a, b) => a.name.localeCompare(b.name, 'zh-CN', {numeric: true}));
+      let failed = 0, added = 0;
+      for (const entry of entries) {
+        try {
+          if (entry.flags & 1 || ![0, 8].includes(entry.method)) throw new Error('不支持的压缩方式');
+          const p = entry.offset;
+          if (p + 30 > bytes.length || u32(p) !== 0x04034b50) throw new Error('图片数据损坏');
+          const from = p + 30 + u16(p + 26) + u16(p + 28);
+          if (from + entry.packed > start) throw new Error('图片数据损坏');
+          const chunk = bytes.slice(from, from + entry.packed);
+          let blob = new Blob([chunk]);
+          if (entry.method === 8) {
+            if (!('DecompressionStream' in window)) throw new Error('浏览器不支持 ZIP 解压');
+            blob = await new Response(blob.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
+          }
+          if (blob.size !== entry.size) throw new Error('图片数据损坏');
+          items.push(await decode(new File([blob], entry.name.split('/').pop())));
+          added++;
+        } catch (_) { failed++; }
+      }
+      if (!added) throw new Error('没有可读取的图片；请先解压 ZIP，再选择图片文件夹。');
+      message = `ZIP 导入 ${added} 张${failed ? `，${failed} 张未能读取` : ''}`;
+    } catch (error) { message = error.message; }
+    finally { busy = false; refresh(); $('status').textContent += ` · ${message}`; }
+  }
   function pngBlob() { return new Promise((resolve, reject) => canvas.toBlob(b => b ? resolve(b) : reject(new Error('PNG 导出失败')), 'image/png')); }
   function download(blob, name) {
     const url = URL.createObjectURL(blob), a = document.createElement('a');
@@ -247,6 +311,8 @@
     download(blob, `${$('year').value.trim() || '2026'}电影海报墙-${$('ratio').value.replace(':', 'x')}-${String(index + 1).padStart(2, '0')}.png`);
   }
   $('files').addEventListener('change', e => { add(e.target.files); e.target.value = ''; });
+  $('folder').addEventListener('change', e => { add([...e.target.files].sort((a, b) => a.webkitRelativePath.localeCompare(b.webkitRelativePath, 'zh-CN', {numeric: true}))); e.target.value = ''; });
+  $('zip').addEventListener('change', e => { addZip(e.target.files[0]); e.target.value = ''; });
   $('source').addEventListener('change', () => {
     $('keyField').hidden = $('source').value !== 'tmdb';
     $('results').replaceChildren();
